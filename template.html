@@ -730,6 +730,16 @@ function structure(c, tf){
     if (k[i][3] === Math.min(...win.map(b => b[3]))) Li.push(i);
   }
   const H = Hi.map(i => k[i][2]), L = Li.map(i => k[i][3]);
+  const r = structureBase(k, H, L, Hi, Li, tol);
+  if (!r) return null;
+  // 最新收盤已經跌破前一個確認的低點（或突破前一個高點）：走勢結構已被打破，直接反映，不等新的波段點成形
+  const close = k[k.length-1][4], lastL = L[L.length-1], lastH = H[H.length-1];
+  if (r.dir !== "short" && L.length && close < lastL - tol) return {dir:"short", txt:`跌破前一個低點 ${fp(lastL)}，走勢轉弱（偏空）`};
+  if (r.dir !== "long" && H.length && close > lastH + tol) return {dir:"long", txt:`突破前一個高點 ${fp(lastH)}，走勢轉強（偏多）`};
+  return r;
+}
+function structureBase(k, H, L, Hi, Li, tol){
+  H = H.slice(); L = L.slice();
   if (Hi.length){ const t = k.slice(Hi[Hi.length-1] + 1), mx = Math.max(...t.map(b => b[2])); if (t.length && mx > H[H.length-1]) H.push(mx); }
   if (Li.length){ const t = k.slice(Li[Li.length-1] + 1), mn = Math.min(...t.map(b => b[3])); if (t.length && mn < L[L.length-1]) L.push(mn); }
   if (H.length < 2 || L.length < 2) return null;
@@ -1046,6 +1056,9 @@ function renderCoin(){
 
   const g = calc(c);
   const pv = x => String(Number(x.toPrecision(6)));
+  // 上下限輸入框的上下箭頭：每按一下約跳現價的 0.1%～1%（例：LIT 2.26 → 0.01，BTC 64,000 → 100）
+  const stp = Math.pow(10, Math.floor(Math.log10(c.tf[S.tf].price)) - 2);
+  $("#rL").step = $("#rU").step = String(Number(stp.toPrecision(1)));
   if (document.activeElement !== $("#rL")) $("#rL").value = pv(g.L);
   if (document.activeElement !== $("#rU")) $("#rU").value = pv(g.U);
   $("#rangeReset").hidden = !g.manual;
