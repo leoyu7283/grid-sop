@@ -429,9 +429,9 @@ footer{border-top:1px solid var(--line);padding:18px 0 28px;font-size:12.5px;col
       <div class="advice" id="consensus" hidden></div>
       <div class="helpsrc" id="h-adv" hidden>
         <span class="hp"><span class="hl">開單分析</span>對應「網格開單流程」的第 4 到第 6 關，整理目前週期的數據。</span>
-        <span class="hp">判斷市況：ER 和 ADX 落在同一段（震盪、有方向、強趨勢）代表看法一致，訊號品質高；落在不同段就是分歧，訊號品質較低。強趨勢先觀望。</span>
-        <span class="hp">線圖參考：ER 和 ADX 看不出多空，方向要看線圖。這裡比較最近兩個波段的高點和低點：都越來越高是多頭結構，都越來越低是空頭結構，只有其中一個在變是偏多或偏空，其他是盤整。日線對照 4 小時，週線（天地單）只看週線。震盪時另外列出大一級的週期，給想預判方向的人參考。</span>
-        <span class="hp">選擇網格：偏多可以開現貨網格或做多合約網格；偏空只能開做空合約網格，現貨不適用；沒有明確方向就開現貨網格或中性合約網格。</span>
+        <span class="hp">判斷市況：ER 和 ADX 的任務是篩掉單邊暴衝。兩個指標都顯示強趨勢就先觀望；震盪或有方向都可以開網格。兩者落在同一段，訊號品質高；落在不同段就是分歧，訊號品質較低。</span>
+        <span class="hp">線圖參考：ER 和 ADX 看不出多空，方向要看走勢結構。這裡比較最近兩個波段的高點和低點：都越來越高是多頭結構，都越來越低是空頭結構，只有其中一個在變是偏多或偏空；價格跌破前一個低點（突破前一個高點）也直接算偏空（偏多）。日線對照 4 小時，週線（天地單）只看週線。</span>
+        <span class="hp">選擇網格：不管是震盪還是有方向，網格遲早要面對方向，所以一律順著結構走。震盪向上或偏多，開現貨網格或做多合約網格；震盪向下或偏空，開做空合約網格，現貨不適用。中性網格屬進階，不主動列出，想用的話可以在方向手動選。</span>
         <span class="hp">這裡只整理數據，不是喊單，也不保證獲利，開單與否請自行判斷。</span>
         <span class="hp">完整的判斷順序，請看<a href="https://leoyu7283.github.io/grid-sop/flow.html" target="_blank" rel="noopener">《網格開單流程》</a>。</span>
       </div>
@@ -759,42 +759,39 @@ function structureBase(k, H, L, Hi, Li, tol){
 function advice(c){
   const m = tfState(c, S.tf);
   if (!m) return null;
-  const M = TFL[S.tf], utf = UPPER[S.tf], u = utf ? tfState(c, utf) : null;
-  const LEAN = {long:"偏多", short:"偏空"};
-  // ⑤ 線圖參考：週線（天地單）只看週線；日線看日線＋4 小時；4 小時看 4 小時＋日線
+  const M = TFL[S.tf];
+  const LEAN = {long:"偏多", short:"偏空"}, MOVE = {long:"向上", short:"向下"};
+  // 線圖參考：週線（天地單）只看週線；日線看日線＋4 小時；4 小時看 4 小時＋日線
   const stTfs = S.tf === "1W" ? ["1W"] : S.tf === "1D" ? ["1D", "4H"] : ["4H", "1D"];
   const sts = stTfs.map(tf => [tf, structure(c, tf)]).filter(x => x[1]);
-  const pri = (sts.find(x => x[0] === S.tf) || [])[1];
   const quality = m.st === "split" ? "較低" : "高";
-  // ④ 市況
+  // 判斷市況：兩個指標的任務是篩掉單邊暴衝；強趨勢先觀望，其他都可以開
   const s4 = {
-    strong: {tag:"強趨勢", cls:"bad", text:`兩個指標都顯示強趨勢，${m.lean}。網格不適合單邊行情，先觀望。`},
-    dir: {tag:"有方向", cls:"ok", text:"兩個指標都顯示有方向，適合開網格，接著看線圖確認多空。"},
-    range: {tag:"震盪", cls:"ok", text:"兩個指標都顯示震盪，適合開網格。"},
+    strong: {tag:"強趨勢", cls:"bad", text:`兩個指標都顯示強趨勢，${m.lean}。網格不適合單邊暴衝的行情，先觀望。`},
+    dir: {tag:"有方向", cls:"ok", text:"兩個指標都顯示有方向，沒有單邊暴衝，適合開網格。"},
+    range: {tag:"震盪", cls:"ok", text:"兩個指標都顯示震盪，沒有單邊暴衝，適合開網格。"},
     split: {tag:"兩指標分歧", cls:"split", text:"兩個指標看法不一樣，這次判斷的可信度比較低，要更仔細看線圖。"}
   }[m.st];
-  // ⑤ 方向：以走勢結構為主；有方向但結構看不出時，參考近 30 根漲跌；震盪預設不預判
-  let lean = null, note = "";
-  if (m.st === "strong") lean = m.dir;
-  else if (m.st === "dir"){ lean = (pri && pri.dir) || m.dir; if (pri && pri.dir && pri.dir !== m.dir) note = "走勢結構和近 30 根的方向不一致，可能正在轉折。"; }
-  else if (m.st === "split") lean = pri && pri.dir || null;
-  if (m.st === "range" && u && (u.st === "dir" || u.st === "strong")) note = `如果要預判方向：大一級的${TFL[utf]}${u.lean}。`;
+  // 方向一律順著走勢結構：先看目前週期的結構，看不出來再看另一個週期，都看不出來才參考近 30 根漲跌
+  let lean = null, from = "";
+  for (const [tf, x] of sts) if (x.dir){ lean = x.dir; from = `${TFL[tf]}結構`; break; }
+  if (!lean){ lean = m.dir; from = `近 30 根 K 線`; }
   const rows = sts.map(([tf, x]) => [`${TFL[tf]}結構`, x.txt]);
-  if (m.st === "range" && u) rows.push([`${TFL[utf]}（大一級）`, u.txt]);
-  // ⑥ 依方向選擇網格
-  let choice, sub, cls = s4.cls, dir;
+  // 選擇網格
+  const kind = m.st === "range" ? "震盪" : m.st === "dir" ? "有方向" : "";
+  const head = kind ? `${kind}${MOVE[lean]}：` : "";
+  let choice, sub, cls = s4.cls, dir = lean;
   if (m.st === "strong"){ choice = "先觀望"; sub = "強趨勢不開網格。"; dir = m.dir; }
-  else if (lean === "long"){ choice = "現貨網格，或做多合約網格"; sub = `線圖參考${LEAN.long}。`; dir = "long"; }
-  else if (lean === "short"){ choice = "做空合約網格"; sub = `線圖參考${LEAN.short}，現貨網格的本質是做多，不適用。`; dir = "short"; }
-  else { choice = "現貨網格，或中性合約網格"; sub = "沒有明確方向，不預判。中性網格上下兩側都有爆倉風險。"; dir = "neutral"; }
+  else if (lean === "long"){ choice = "現貨網格，或做多合約網格"; sub = `${head}${from}${LEAN.long}，順著結構做多。`; }
+  else { choice = "做空合約網格"; sub = `${head}${from}${LEAN.short}，順著結構做空。現貨網格的本質是做多，不適用。`; }
   if (S.mk === "spot"){
     if (m.st === "strong") cls = "bad";
-    else if (lean === "short"){ choice = "現貨網格不適用"; sub = "線圖參考偏空，現貨網格的本質是做多。看空時改用合約網格做空。"; cls = "bad"; }
-    else { choice = "可以開現貨網格"; sub = lean === "long" ? "線圖參考偏多。" : "沒有明確方向，現貨網格在區間內低買高賣。"; }
+    else if (lean === "short"){ choice = "現貨網格不適用"; sub = `${head}${from}${LEAN.short}。現貨網格的本質是做多，看空時改用合約網格做空。`; cls = "bad"; }
+    else { choice = "可以開現貨網格"; sub = `${head}${from}${LEAN.long}，順著結構做多。`; }
     dir = "long";
   }
   const fix = t => t.replace(/([^\s（，。、：])4 小時/g, "$1 4 小時");
-  return {dir, quality, cls, s4, rows, note: fix(note), choice, sub, wait: m.st === "strong"};
+  return {dir, quality, cls, s4, rows, note: "", choice, sub: fix(sub), wait: m.st === "strong"};
 }
 // 「自動」方向的說明句，跟著共識列的狀態走
 function dirNote(c, d, g){
